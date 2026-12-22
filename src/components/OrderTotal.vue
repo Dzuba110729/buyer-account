@@ -16,7 +16,7 @@ defineProps({ view: Object, totalCount: Number, invoice: Object, href: String })
       <template v-if="view.hasInvoice">
         <a class="button" :href="href" :download="invoice.filename">Скачать счёт</a>
         <p class="muted">
-          Учебный счёт {{ invoice.number }} на 9 позиций, PDF. В файле указан статус «не оплачено».
+          Учебный счёт {{ invoice.number }} на 9 позиций, PDF. {{ view.invoiceNote }}
           Не для реальных платежей.
         </p>
       </template>

@@ -131,3 +131,13 @@ test('после оплаты покупателя не просят плати�
     }
   }
 })
+
+test('расхождения файла счёта с экраном объяснены покупателю', () => {
+  const note = (state, payment) => getView(order, state, payment).invoiceNote
+  assert.match(note('partial'), /«не оплачено»/)
+  assert.doesNotMatch(note('partial'), /ожидает подбора/)
+  for (const payment of ['checking', 'paid']) assert.match(note('partial', payment), /не обновляется/)
+  assert.match(note('final'), /позиция 10.*«ожидает подбора»/i)
+  assert.match(note('final', 'paid'), /не обновляется/)
+  assert.equal(note('matching'), null)
+})

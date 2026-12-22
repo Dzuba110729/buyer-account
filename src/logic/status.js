@@ -161,6 +161,16 @@ function buildStages(currentId) {
   }))
 }
 
+// Файл счёта один на все состояния. Объясняем, чем он расходится с экраном.
+function buildInvoiceNote(state, paymentStatus) {
+  if (!state.hasInvoice) return null
+  const paymentNote = paymentStatus === 'unpaid'
+    ? 'В файле указан статус «не оплачено».'
+    : 'Статус «не оплачено» в файле не обновляется после оплаты.'
+  if (state.rest !== 'removed') return paymentNote
+  return `${paymentNote} Позиция 10 в файле значится как «ожидает подбора»: счёт составлен до того, как её убрали.`
+}
+
 // Всё, что нужно экрану для одного состояния.
 export function getView(order, stateId = DEFAULT_STATE, paymentStatus = 'unpaid') {
   const state = find(STATES, stateId)
@@ -176,6 +186,7 @@ export function getView(order, stateId = DEFAULT_STATE, paymentStatus = 'unpaid'
     choices: state.choices ?? [],
     stages: buildStages(state.stage),
     hasInvoice: state.hasInvoice,
+    invoiceNote: buildInvoiceNote(state, payment.status),
     payment,
     items,
     matchedCount: items.filter((item) => item.status === 'matched').length,
