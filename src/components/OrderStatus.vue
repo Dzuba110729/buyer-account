@@ -7,9 +7,9 @@ defineEmits(['choose'])
   <header class="card">
     <p class="eyebrow">Кабинет покупателя</p>
     <h1>Заявка №{{ number }}</h1>
-    <div aria-live="polite">
+    <div class="summary" aria-live="polite">
       <p class="status">{{ view.title }}</p>
-      <p>{{ view.description }}</p>
+      <p class="description">{{ view.description }}</p>
       <div class="todo">
         <h2>Что сделать сейчас</h2>
         <p>{{ view.buyerAction }}</p>

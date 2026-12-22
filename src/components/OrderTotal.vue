@@ -6,11 +6,11 @@ defineProps({ view: Object, totalCount: Number, invoice: Object, href: String })
 
 <template>
   <section class="card total">
-    <div>
+    <div class="total__summary">
       <h2>Сумма</h2>
       <p class="total__value">{{ formatRub(view.totalKopecks) }}</p>
       <p class="muted">Подобрано {{ view.matchedCount }} из {{ totalCount }} позиций</p>
-      <p :class="{ warning: view.isPreliminary }">{{ view.totalNote }}</p>
+      <p :class="['total__note', { warning: view.isPreliminary }]">{{ view.totalNote }}</p>
     </div>
     <div class="total__invoice">
       <template v-if="view.hasInvoice">
