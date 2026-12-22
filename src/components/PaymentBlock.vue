@@ -5,7 +5,7 @@ const ACTIONS = { unpaid: 'Отметить оплату (демо)', checking: 
 </script>
 
 <template>
-  <section class="card">
+  <section class="card payment">
     <h2>Оплата</h2>
     <p>
       <span :class="`badge badge--${payment.status}`">{{ payment.title }}</span>

@@ -4,7 +4,7 @@ const LABELS = { done: 'Пройдено', current: 'Сейчас', next: 'Вп�
 </script>
 
 <template>
-  <section class="card">
+  <section class="card progress">
     <h2>Этапы обработки заявки</h2>
     <ol class="stages">
       <li

@@ -3,7 +3,7 @@ defineProps({ payer: Object })
 </script>
 
 <template>
-  <section class="card">
+  <section class="card wide">
     <h2>Реквизиты плательщика</h2>
     <dl class="payer">
       <dt>Название</dt>

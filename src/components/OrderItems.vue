@@ -9,7 +9,7 @@ const offer = { pending: 'Предложения пока нет', removed: 'Н�
 </script>
 
 <template>
-  <section class="card">
+  <section class="card wide positions">
     <h2>Позиции заявки</h2>
     <table class="items">
       <thead>
@@ -34,7 +34,7 @@ const offer = { pending: 'Предложения пока нет', removed: 'Н�
               <span class="muted">Артикул {{ item.supplierSku }}</span>
             </p>
             <p v-else class="muted">{{ offer[item.status] }}</p>
-            <span v-if="item.status !== 'matched'" :class="`badge badge--${item.status}`">
+            <span :class="`badge badge--${item.status}`">
               {{ label(item, stateId) }}
             </span>
           </td>

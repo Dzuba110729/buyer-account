@@ -7,13 +7,16 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test"
+    "test": "node --test",
+    "invoice": "node scripts/make-invoice.js"
   },
   "dependencies": {
     "vue": "^3.5.48"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.1.2",
+    "dejavu-fonts-ttf": "^2.37.3",
+    "pdfkit": "^0.21.0",
     "vite": "^8.4.5"
   }
 }

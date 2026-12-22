@@ -4,7 +4,7 @@ defineEmits(['choose'])
 </script>
 
 <template>
-  <header class="card">
+  <header class="card hero">
     <p class="eyebrow">Кабинет покупателя</p>
     <h1>Заявка №{{ number }}</h1>
     <div class="summary" aria-live="polite">
