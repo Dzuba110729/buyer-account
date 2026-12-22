@@ -1,5 +1,5 @@
 <script setup>
-import { computed, reactive, watchEffect } from 'vue'
+import { computed, reactive, ref, watchEffect } from 'vue'
 import order from './data/order.json'
 import { getView, nextPayment, nextState } from './logic/status.js'
 import { readDemo, writeDemo } from './logic/url.js'
@@ -13,20 +13,24 @@ import OrderItems from './components/OrderItems.vue'
 import PayerDetails from './components/PayerDetails.vue'
 
 const demo = reactive(readDemo(window.location.search))
-const view = computed(() => getView(order, demo.stateId, demo.payment))
-const invoiceHref = import.meta.env.BASE_URL + order.invoice.filename
+// Только до следующей смены состояния. В адрес не записываем: при обычном открытии ответа нет.
+const answered = ref(false)
+const view = computed(() => getView(order, demo.stateId, demo.payment, { answered: answered.value }))
+const invoiceHref = computed(() => view.value.invoiceFile && import.meta.env.BASE_URL + view.value.invoiceFile)
 
 watchEffect(() => {
   window.history.replaceState(null, '', writeDemo(demo) + window.location.hash)
 })
 
 function setState(stateId) {
+  answered.value = false
   demo.stateId = stateId
   if (!getView(order, stateId).hasInvoice) demo.payment = 'unpaid'
 }
 
 function choose(action) {
   setState(nextState(demo.stateId, action))
+  answered.value = action === 'wait'
 }
 
 function advancePayment() {

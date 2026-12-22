@@ -1,5 +1,8 @@
 // Состояния заявки глазами покупателя. Чистые функции без Vue.
 import { matchedTotalKopecks } from './money.js'
+import { shippingRange } from './shipping.js'
+// Выдуманное предложение по позиции 10. Только для состояния full.
+import exampleItem from '../data/example-item.json' with { type: 'json' }
 
 export const DEFAULT_STATE = 'partial'
 
@@ -12,13 +15,15 @@ const STAGES = [
 ]
 
 // matched: сколько первых позиций подобрано. rest: что с остальными.
+// invoice: какой файл счёта подходит к состоянию (null = счёта нет).
 const STATES = {
   received: {
     title: 'Заявка получена',
     description: 'Мы получили вашу заявку. Подбор товаров ещё не начался, поэтому цен пока нет.',
     buyerAction: 'Сейчас от вас ничего не нужно.',
+    nextStep: 'Начнём подбирать товары у поставщиков.',
     stage: 'received',
-    hasInvoice: false,
+    invoice: null,
     matched: 0,
     rest: 'pending',
     totalNote: 'Сумма появится после подбора товаров',
@@ -29,8 +34,9 @@ const STATES = {
     title: 'Подбираем товары',
     description: 'Мы подбираем товары у поставщиков. Часть позиций уже с ценой.',
     buyerAction: 'Сейчас от вас ничего не нужно. Счёт появится после подбора.',
+    nextStep: 'Закончим подбор и подготовим счёт.',
     stage: 'matching',
-    hasInvoice: false,
+    invoice: null,
     matched: 5,
     rest: 'pending',
     totalNote: 'Предварительная сумма: подобрана только часть позиций',
@@ -41,20 +47,22 @@ const STATES = {
     title: 'Счёт готов, 1 позицию ещё подбираем',
     description: 'Счёт на 9 позиций готов. Десятую позицию мы ещё подбираем.',
     buyerAction: 'Можно оплатить 9 позиций по счёту.',
+    nextStep: 'Продолжим подбор позиции 10. Если поставщика не найдём, спросим вас, что делать.',
     stage: 'invoice',
-    hasInvoice: true,
+    invoice: 'pending',
     matched: 9,
     rest: 'pending',
     totalNote: 'Без 1 позиции. Общая сумма заявки может измениться',
     isPreliminary: true,
-    transitions: { askBuyer: 'question' },
+    transitions: { askBuyer: 'question', foundSupplier: 'full' },
   },
   question: {
     title: 'Нужен ваш ответ по позиции 10',
     description: 'Поставщик для десятой позиции пока не найден. Можно подождать или убрать её из заявки.',
     buyerAction: 'Выберите: ждать подбора или убрать позицию.',
+    nextStep: 'После вашего ответа продолжим подбор или уберём позицию 10 из заявки.',
     stage: 'invoice',
-    hasInvoice: true,
+    invoice: 'pending',
     matched: 9,
     rest: 'pending',
     totalNote: 'Без 1 позиции. Общая сумма заявки может измениться',
@@ -69,15 +77,31 @@ const STATES = {
     title: 'Предложение окончательное, 9 позиций',
     description: 'Десятая позиция убрана из заявки: по вашему решению или потому, что товар не нашёлся.',
     buyerAction: 'Оплатите счёт.',
+    nextStep: 'Отгрузим товар. Срок по каждой позиции отсчитывается от оплаты.',
     stage: 'final',
-    hasInvoice: true,
+    invoice: 'removed',
     matched: 9,
     rest: 'removed',
     totalNote: 'Итоговая сумма за 9 позиций',
     isPreliminary: false,
     transitions: {},
   },
+  full: {
+    title: 'Предложение окончательное, 10 позиций',
+    description: 'Мы нашли поставщика для позиции 10. Её товар, цена и срок отгрузки здесь — пример.',
+    buyerAction: 'Оплатите счёт.',
+    nextStep: 'Отгрузим товар. Срок по каждой позиции отсчитывается от оплаты.',
+    stage: 'final',
+    invoice: 'full',
+    matched: 10,
+    rest: 'pending',
+    totalNote: 'Итоговая сумма за 10 позиций. Цена позиции 10 — пример',
+    isPreliminary: false,
+    transitions: {},
+  },
 }
+
+const INVOICE_SUFFIXES = { pending: '', removed: '-removed', full: '-10' }
 
 export const STATE_IDS = Object.keys(STATES)
 
@@ -109,10 +133,10 @@ function find(table, key) {
 }
 
 export function hasInvoice(stateId) {
-  return find(STATES, stateId).hasInvoice
+  return find(STATES, stateId).invoice !== null
 }
 
-// action: startMatching, issueInvoice, askBuyer (делает компания); wait, remove (покупатель).
+// action: startMatching, issueInvoice, askBuyer, foundSupplier (делает компания); wait, remove (покупатель).
 export function nextState(stateId, action) {
   return find(find(STATES, stateId).transitions, action)
 }
@@ -139,6 +163,12 @@ export function nextPayment(stateId, paymentStatus) {
 // Новый список позиций; данные заявки не меняются.
 function buildItems(items, { matched, rest }) {
   return items.map((item, index) => {
+    // Подобрана позиция без цены в заявке: берём пример и помечаем его.
+    if (index < matched && item.status !== 'matched') {
+      const { note, ...offer } = exampleItem
+      if (offer.id !== item.id) throw new Error(`Нет примера для позиции ${item.id}`)
+      return { ...item, ...offer, status: 'matched', statusLabel: ITEM_STATUS_LABELS.matched, isExample: true }
+    }
     const status = index < matched ? 'matched' : rest
     const view = { ...item, status, statusLabel: ITEM_STATUS_LABELS[status] }
     if (status === 'matched') return view
@@ -161,32 +191,36 @@ function buildStages(currentId) {
   }))
 }
 
-// Файл счёта один на все состояния. Объясняем, чем он расходится с экраном.
-function buildInvoiceNote(state, paymentStatus) {
-  if (!state.hasInvoice) return null
-  const paymentNote = paymentStatus === 'unpaid'
+// Статус оплаты в файле не меняется: объясняем это покупателю.
+function buildInvoiceNote(hasFile, paymentStatus) {
+  if (!hasFile) return null
+  return paymentStatus === 'unpaid'
     ? 'В файле указан статус «не оплачено».'
-    : 'Статус «не оплачено» в файле не обновляется после оплаты.'
-  if (state.rest !== 'removed') return paymentNote
-  return `${paymentNote} Позиция 10 в файле значится как «ожидает подбора»: счёт составлен до того, как её убрали.`
+    : 'В файле остаётся «не оплачено»: файл не меняется после оплаты.'
 }
 
 // Всё, что нужно экрану для одного состояния.
-export function getView(order, stateId = DEFAULT_STATE, paymentStatus = 'unpaid') {
+// answered: покупатель только что нажал «Ждать подбора».
+export function getView(order, stateId = DEFAULT_STATE, paymentStatus = 'unpaid', { answered = false } = {}) {
   const state = find(STATES, stateId)
   const payment = getPayment(stateId, paymentStatus)
   const items = buildItems(order.items, state)
   // Пока нужен ответ по позиции 10, вопрос важнее текста про оплату.
   const paymentAction = state.choices ? undefined : PAYMENTS[payment.status].buyerAction
+  const available = hasInvoice(stateId)
   return {
     id: stateId,
     title: state.title,
     description: state.description,
     buyerAction: paymentAction ?? state.buyerAction,
+    nextStep: state.nextStep,
+    answerNote: answered && stateId === 'partial' ? 'Ваш ответ принят: ждём подбора позиции 10.' : null,
     choices: state.choices ?? [],
     stages: buildStages(state.stage),
-    hasInvoice: state.hasInvoice,
-    invoiceNote: buildInvoiceNote(state, payment.status),
+    hasInvoice: available,
+    invoiceFile: available ? order.invoice.filename.replace('.pdf', `${INVOICE_SUFFIXES[state.invoice]}.pdf`) : null,
+    invoiceNote: buildInvoiceNote(available, payment.status),
+    shipping: available ? shippingRange(items) : null,
     payment,
     items,
     matchedCount: items.filter((item) => item.status === 'matched').length,

@@ -8,8 +8,8 @@ import order from '../src/data/order.json' with { type: 'json' }
 const statuses = (view) => view.items.map((item) => item.status)
 const stages = (view) => view.stages.map((stage) => stage.progress)
 
-test('5 состояний, по умолчанию partial', () => {
-  assert.deepEqual(STATE_IDS, ['received', 'matching', 'partial', 'question', 'final'])
+test('6 состояний, по умолчанию partial', () => {
+  assert.deepEqual(STATE_IDS, ['received', 'matching', 'partial', 'question', 'final', 'full'])
   assert.equal(DEFAULT_STATE, 'partial')
   assert.equal(getView(order).id, 'partial')
 })
@@ -99,8 +99,8 @@ test('покупатель выбирает только в question', () => {
   }
 })
 
-test('счёт есть только в partial, question, final', () => {
-  assert.deepEqual(STATE_IDS.filter(hasInvoice), ['partial', 'question', 'final'])
+test('счёт есть в partial, question, final, full', () => {
+  assert.deepEqual(STATE_IDS.filter(hasInvoice), ['partial', 'question', 'final', 'full'])
 })
 
 test('без счёта оплата недоступна и всегда unpaid', () => {
@@ -132,12 +132,61 @@ test('после оплаты покупателя не просят плати�
   }
 })
 
-test('расхождения файла счёта с экраном объяснены покупателю', () => {
+test('у каждого состояния есть строка «что будет дальше»', () => {
+  const lines = STATE_IDS.map((id) => getView(order, id).nextStep)
+  lines.forEach((line, index) => assert.ok(line, STATE_IDS[index]))
+})
+
+test('full: все 10 подобраны, 10-я помечена как пример', () => {
+  const view = getView(order, 'full')
+  assert.equal(nextState('partial', 'foundSupplier'), 'full')
+  assert.deepEqual(statuses(view), Array(10).fill('matched'))
+  assert.equal(view.items[9].isExample, true)
+  assert.ok(view.items[9].supplierName && view.items[9].shippingEta)
+  assert.equal(view.items[9].lineTotalKopecks, view.items[9].unitPriceKopecks * view.items[9].quantity)
+  assert.equal(view.totalKopecks, order.totalKopecks + view.items[9].lineTotalKopecks)
+  assert.equal(view.isPreliminary, false)
+  assert.match(view.totalNote, /пример/i)
+  assert.equal(view.items.filter((item) => item.isExample).length, 1)
+})
+
+test('пример не попадает в другие состояния и в order.json', () => {
+  for (const id of STATE_IDS.filter((id) => id !== 'full')) {
+    assert.ok(getView(order, id).items.every((item) => !item.isExample), id)
+  }
+  assert.equal(order.items[9].unitPriceKopecks, null)
+})
+
+test('у каждого состояния со счётом свой подходящий файл', () => {
+  const file = (id) => getView(order, id).invoiceFile
+  assert.equal(file('received'), null)
+  assert.equal(file('matching'), null)
+  assert.equal(file('partial'), 'invoice-demo.pdf')
+  assert.equal(file('question'), 'invoice-demo.pdf')
+  assert.equal(file('final'), 'invoice-demo-removed.pdf')
+  assert.equal(file('full'), 'invoice-demo-10.pdf')
+})
+
+test('«Ваш ответ принят» только после ответа покупателя', () => {
+  assert.equal(getView(order).answerNote, null)
+  assert.equal(getView(order, 'partial', 'unpaid').answerNote, null)
+  assert.match(getView(order, 'partial', 'unpaid', { answered: true }).answerNote, /Ваш ответ принят/)
+  assert.equal(getView(order, 'question', 'unpaid', { answered: true }).answerNote, null)
+})
+
+test('пояснение у кнопки счёта: в файле всегда «не оплачено»', () => {
   const note = (state, payment) => getView(order, state, payment).invoiceNote
-  assert.match(note('partial'), /«не оплачено»/)
-  assert.doesNotMatch(note('partial'), /ожидает подбора/)
-  for (const payment of ['checking', 'paid']) assert.match(note('partial', payment), /не обновляется/)
-  assert.match(note('final'), /позиция 10.*«ожидает подбора»/i)
-  assert.match(note('final', 'paid'), /не обновляется/)
+  for (const id of ['partial', 'question', 'final', 'full']) {
+    assert.match(note(id), /«не оплачено»/, id)
+    assert.match(note(id, 'paid'), /«не оплачено».*не меняется после оплаты/, id)
+    assert.doesNotMatch(note(id), /ожидает подбора/, id)
+  }
   assert.equal(note('matching'), null)
+})
+
+test('срок отгрузки у суммы есть только вместе со счётом', () => {
+  assert.equal(getView(order, 'matching').shipping, null)
+  assert.equal(getView(order, 'partial').shipping, '2–7 рабочих дней после оплаты')
+  assert.equal(getView(order, 'final').shipping, '2–7 рабочих дней после оплаты')
+  assert.equal(getView(order, 'full').shipping, '2–10 рабочих дней после оплаты')
 })

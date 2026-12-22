@@ -8,7 +8,9 @@ defineEmits(['choose'])
     <p class="eyebrow">Кабинет покупателя</p>
     <h1>Заявка №{{ number }}</h1>
     <div class="summary" aria-live="polite">
+      <p v-if="view.answerNote" class="answer">{{ view.answerNote }}</p>
       <p class="status">{{ view.title }}</p>
+      <p class="next"><strong>Что будет дальше:</strong> {{ view.nextStep }}</p>
       <p class="description">{{ view.description }}</p>
       <div class="todo">
         <h2>Что сделать сейчас</h2>

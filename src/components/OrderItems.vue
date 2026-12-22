@@ -37,6 +37,7 @@ const offer = { pending: 'Предложения пока нет', removed: 'Н�
             <span :class="`badge badge--${item.status}`">
               {{ label(item, stateId) }}
             </span>
+            <span v-if="item.isExample" class="badge badge--example">Пример: товар, цена и срок выдуманы</span>
           </td>
           <td class="num" data-label="Количество">{{ item.quantity }} {{ item.unit }}</td>
           <td class="num" data-label="Цена">{{ formatRub(item.unitPriceKopecks) }}</td>
